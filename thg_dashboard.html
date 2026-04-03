@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tony Holy Grail — Momentum Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --blue-50: #E3F2FD;
+    --blue-100: #BBDEFB;
+    --blue-200: #90CAF9;
+    --blue-600: #1E88E5;
+    --blue-700: #1565C0;
+    --blue-900: #0D47A1;
+    --bg: #F0F7FF;
+    --white: #ffffff;
+    --text: #1a1a2e;
+    --muted: #607D8B;
+    --green: #2E7D32;
+    --green-bg: #E8F5E9;
+    --green-border: #A5D6A7;
+    --red: #C62828;
+    --red-bg: #FFEBEE;
+    --red-border: #EF9A9A;
+    --bench: #90A4AE;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: linear-gradient(135deg, #e8f4fd 0%, #f0f7ff 40%, #e3f0fb 100%);
+    min-height: 100vh;
+    color: var(--text);
+  }
+
+  /* ── Scanline texture overlay ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(21,101,192,0.015) 2px, rgba(21,101,192,0.015) 4px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 3rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── Header ── */
+  .hdr {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .hdr-left h1 {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--blue-700);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  .hdr-left p {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+    font-family: 'DM Mono', monospace;
+  }
+  .badge {
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    background: var(--blue-50);
+    color: var(--blue-700);
+    border: 1px solid var(--blue-200);
+    font-family: 'DM Mono', monospace;
+    white-space: nowrap;
+    align-self: flex-start;
+  }
+
+  /* ── Upload bar ── */
+  .upbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 1.5rem;
+    padding: 10px 16px;
+    background: var(--white);
+    border-radius: 12px;
+    border: 1px solid var(--blue-100);
+    flex-wrap: wrap;
+    box-shadow: 0 1px 4px rgba(21,101,192,0.06);
+  }
+  .upbar-lbl { font-size: 12px; color: var(--blue-700); font-weight: 600; flex-shrink: 0; }
+  .ubtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--blue-200);
+    background: var(--blue-50);
+    color: var(--blue-700);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: background .15s, border-color .15s;
+  }
+  .ubtn:hover { background: var(--blue-100); border-color: var(--blue-600); }
+  #fi { display: none; }
+  .ust { font-size: 12px; color: var(--muted); flex: 1; }
+  .ust.ok { color: var(--green); font-weight: 500; }
+  .ust.er { color: var(--red); }
+
+  /* ── Metric cards ── */
+  .mets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 10px;
+    margin-bottom: 1.5rem;
+  }
+  .met {
+    background: var(--white);
+    border-radius: 12px;
+    padding: 12px 16px;
+    border: 1px solid var(--blue-100);
+    box-shadow: 0 1px 4px rgba(21,101,192,0.06);
+  }
+  .met .ml {
+    font-size: 10px;
+    color: var(--blue-600);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    margin-bottom: 4px;
+    font-family: 'DM Mono', monospace;
+  }
+  .met .mv { font-size: 22px; font-weight: 600; color: var(--blue-900); }
+  .met .ms { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Legend ── */
+  .lgnd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-bottom: 1.5rem;
+  }
+  .li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--blue-100);
+    background: var(--white);
+    transition: background .12s, border-color .12s;
+    user-select: none;
+  }
+  .li:hover { background: var(--blue-50); border-color: var(--blue-200); }
+  .li.dim { opacity: .3; }
+  .lln { width: 20px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+  .lnm { font-weight: 600; font-size: 12px; }
+  .lsc { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .lbg { font-size: 10px; padding: 1px 7px; border-radius: 8px; font-weight: 600; }
+  .lbg.up { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+  .lbg.dn { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+
+  /* ── Chart ── */
+  .cout {
+    background: var(--white);
+    border-radius: 14px;
+    border: 1px solid var(--blue-100);
+    padding: 20px 16px 14px;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 2px 8px rgba(21,101,192,0.07);
+  }
+  .ctit {
+    font-size: 11px;
+    color: var(--blue-700);
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    font-family: 'DM Mono', monospace;
+  }
+  .cwrp { position: relative; width: 100%; height: 420px; }
+
+  /* ── Rank list ── */
+  .rsec h2 {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    margin-bottom: 10px;
+    font-family: 'DM Mono', monospace;
+  }
+  .rl { display: flex; flex-direction: column; gap: 5px; }
+  .rr {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--blue-100);
+    background: var(--white);
+    transition: background .12s;
+  }
+  .rr:hover { background: var(--blue-50); }
+  .rr.t3 { background: var(--blue-50); border-color: var(--blue-200); }
+  .rn { font-size: 11px; color: var(--muted); width: 16px; text-align: right; flex-shrink: 0; font-family: 'DM Mono', monospace; }
+  .rt { font-size: 13px; font-weight: 600; width: 58px; flex-shrink: 0; }
+  .rbw { flex: 1; background: var(--blue-50); border-radius: 3px; height: 5px; overflow: hidden; }
+  .rb { height: 100%; border-radius: 3px; transition: width .4s ease; }
+  .rs { font-size: 13px; font-weight: 600; color: var(--blue-900); width: 62px; text-align: right; flex-shrink: 0; font-family: 'DM Mono', monospace; }
+  .rd { font-size: 11px; font-weight: 500; width: 118px; text-align: right; flex-shrink: 0; font-family: 'DM Mono', monospace; }
+  .rd.up { color: var(--green); }
+  .rd.dn { color: var(--red); }
+  .rd.fl { color: var(--muted); }
+  .rbg { font-size: 10px; padding: 2px 8px; border-radius: 8px; font-weight: 600; flex-shrink: 0; }
+  .rbg.up { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+  .rbg.dn { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+
+  /* ── Footer ── */
+  .footer {
+    margin-top: 2.5rem;
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: .04em;
+  }
+
+  @media (max-width: 600px) {
+    .rd { display: none; }
+    .cwrp { height: 300px; }
+    .hdr-left h1 { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="hdr">
+    <div class="hdr-left">
+      <h1>Tony Holy Grail — Momentum Dashboard</h1>
+      <p>Điểm THG · Xung lượng sức mạnh cổ phiếu · Benchmark: VNINDEX · Ngày DD/MM</p>
+    </div>
+    <span class="badge" id="dateBadge">31/03</span>
+  </div>
+
+  <div class="upbar">
+    <span class="upbar-lbl">Cập nhật dữ liệu:</span>
+    <label class="ubtn" for="fi">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+        <path d="M8 2v9M4 5l4-3 4 3M2 13h12" stroke="#1565C0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      Upload file .xlsx
+    </label>
+    <input type="file" id="fi" accept=".xlsx,.xls">
+    <span class="ust" id="ust">Sheet "Tổng kết" · tự nhận diện cấu trúc · format ngày DD/MM</span>
+  </div>
+
+  <div class="mets" id="mets"></div>
+  <div class="lgnd" id="lgnd"></div>
+
+  <div class="cout">
+    <div class="ctit">Diễn biến điểm THG theo thời gian (cũ → mới)</div>
+    <div class="cwrp"><canvas id="myChart"></canvas></div>
+  </div>
+
+  <div class="rsec">
+    <h2>Xếp hạng THG — ngày cuối <span id="ldlbl">31/03</span></h2>
+    <div class="rl" id="rl"></div>
+  </div>
+
+  <div class="footer">
+    TONY HOLY GRAIL SYSTEM · Momentum Score Dashboard · Cập nhật mỗi phiên giao dịch
+  </div>
+
+</div>
+
+<script>
+const PAL = ['#1E88E5','#E53935','#00897B','#8E24AA','#F4511E','#039BE5','#FB8C00','#43A047','#D81B60'];
+const BNC = '#90A4AE';
+let chart = null, data = null;
+
+function pDate(v) {
+  if (v == null) return null;
+  if (typeof v === 'number' && v > 30000 && v < 60000) {
+    try { const p = XLSX.SSF.parse_date_code(v); if (p && p.d && p.m) return { d: p.d, m: p.m, y: p.y, n: p.y*10000+p.m*100+p.d }; } catch(e) {}
+  }
+  if (typeof v === 'string') {
+    const r = v.trim().match(/^(\d{1,2})[\/\-\.](\d{1,2})(?:[\/\-\.](\d{2,4}))?$/);
+    if (r) { const d=+r[1],m=+r[2],y=r[3]?+r[3]:2026; if(d>=1&&d<=31&&m>=1&&m<=12) return{d,m,y:y<100?y+2000:y,n:(y<100?y+2000:y)*10000+m*100+d}; }
+  }
+  return null;
+}
+function dlbl(dp) { return `${String(dp.d).padStart(2,'0')}/${String(dp.m).padStart(2,'0')}`; }
+function isTk(v) { return typeof v === 'string' && /^[A-Z0-9]{2,10}$/.test(v.trim()); }
+
+function parseSheet(wb) {
+  let sn = wb.SheetNames[0];
+  for (const n of wb.SheetNames) {
+    const l = n.toLowerCase().replace(/\s/g,'');
+    if (l.includes('t\u1ed5ngk\u1ebft') || l.includes('tongket') || l.includes('tngkt')) { sn = n; break; }
+  }
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header:1, defval:null, raw:true });
+  let hIdx = -1, dCols = [];
+  for (let r = 0; r < Math.min(rows.length, 25); r++) {
+    const row = rows[r]; if (!row) continue;
+    const f = [];
+    for (let c = 0; c < (row.length||0); c++) { const p = pDate(row[c]); if (p) f.push({col:c, date:p}); }
+    if (f.length >= 1) { hIdx = r; dCols = f; break; }
+  }
+  if (hIdx === -1 || !dCols.length) throw new Error('Không tìm thấy hàng ngày tháng trong file');
+  const dRows = rows.slice(hIdx+1).filter(r => r && r.some(v => v != null));
+  let tCol = 1;
+  for (let c = 0; c <= 5; c++) { if (dRows.filter(r => r[c]!=null && isTk(String(r[c]).trim())).length >= 2) { tCol = c; break; } }
+  const seen = new Set(), stocks = [];
+  for (let r = hIdx+1; r < rows.length; r++) {
+    const row = rows[r]; if (!row) continue;
+    const raw = row[tCol]; if (raw == null) continue;
+    const tk = String(raw).trim().toUpperCase();
+    if (!isTk(tk) || seen.has(tk)) continue;
+    seen.add(tk);
+    const sc = dCols.map(dc => { const v = row[dc.col]; return (typeof v==='number'&&!isNaN(v)&&v>0)?v:null; });
+    if (sc.every(s => s === null)) continue;
+    stocks.push({ ticker: tk, scores: sc, bench: tk === 'VNINDEX' });
+  }
+  if (!stocks.length) throw new Error('Không tìm thấy mã cổ phiếu nào');
+  const ord = dCols.map((_,i)=>i).sort((a,b) => dCols[a].date.n - dCols[b].date.n);
+  return { dates: ord.map(i => dlbl(dCols[i].date)), stocks: stocks.map(s => ({...s, scores: ord.map(i => s.scores[i])})) };
+}
+
+function blast(sc, li) {
+  if (li < 1) return null;
+  const c = sc[li], p = sc[li-1];
+  if (c == null || p == null || p === 0) return null;
+  const pct = (c - p) / p * 100;
+  return pct >= 20 ? 'up' : pct <= -20 ? 'dn' : null;
+}
+
+function render(d) {
+  data = d;
+  let pi = 0;
+  d.stocks.forEach(s => { s.color = s.bench ? BNC : PAL[pi++ % PAL.length]; });
+  const li = d.dates.length - 1, pi2 = Math.max(0, li-1), ld = d.dates[li];
+  document.getElementById('dateBadge').textContent = ld;
+  document.getElementById('ldlbl').textContent = ld;
+
+  const srt = [...d.stocks].sort((a,b) => (b.scores[li]||0) - (a.scores[li]||0));
+  const nb = d.stocks.filter(s => !s.bench), vni = d.stocks.find(s => s.bench);
+  const t1 = srt.find(s => !s.bench);
+  const avg = nb.length ? Math.round(nb.reduce((a,b) => a+(b.scores[li]||0), 0) / nb.length) : 0;
+  const abv = vni ? nb.filter(s => (s.scores[li]||0) > (vni.scores[li]||0)).length : '-';
+
+  document.getElementById('mets').innerHTML = `
+    <div class="met"><div class="ml">Dẫn đầu</div><div class="mv">${t1?t1.ticker:'-'}</div><div class="ms">${t1?Math.round(t1.scores[li]).toLocaleString():''} điểm</div></div>
+    <div class="met"><div class="ml">VNINDEX</div><div class="mv">${vni?Math.round(vni.scores[li]).toLocaleString():'-'}</div><div class="ms">Benchmark THG</div></div>
+    <div class="met"><div class="ml">TB portfolio</div><div class="mv">${avg.toLocaleString()}</div><div class="ms">${nb.length} cổ phiếu</div></div>
+    <div class="met"><div class="ml">Vượt VNI</div><div class="mv">${abv}/${nb.length}</div><div class="ms">Mạnh hơn VNI</div></div>`;
+
+  const vis = {}; d.stocks.forEach(s => vis[s.ticker] = true);
+  function rLgnd() {
+    document.getElementById('lgnd').innerHTML = d.stocks.map(s => {
+      const b = blast(s.scores, li);
+      const bh = b ? `<span class="lbg ${b}">${b==='up'?'+20%':'-20%'}</span>` : '';
+      return `<div class="li${vis[s.ticker]?'':' dim'}" onclick="tog('${s.ticker}')">
+        <div class="lln" style="${s.bench?`background:transparent;border-top:2px dashed ${s.color}`:`background:${s.color}`}"></div>
+        <span class="lnm" style="color:${s.color}">${s.ticker}</span>
+        <span class="lsc">${s.scores[li]!=null?Math.round(s.scores[li]).toLocaleString():'-'}</span>
+        ${bh}</div>`;
+    }).join('');
+  }
+  rLgnd();
+
+  window.tog = function(t) {
+    vis[t] = !vis[t];
+    const ds = chart.data.datasets.find(x => x.label === t);
+    if (ds) { ds.hidden = !vis[t]; chart.update(); }
+    rLgnd();
+  };
+
+  const elPlugin = { id:'el', afterDatasetsDraw(ch) {
+    const ctx = ch.ctx;
+    ch.data.datasets.forEach((ds, i) => {
+      const m = ch.getDatasetMeta(i); if (m.hidden) return;
+      const pts = m.data.filter(Boolean); if (!pts.length) return;
+      const last = pts[pts.length-1];
+      ctx.save(); ctx.font = '600 11px DM Sans, sans-serif';
+      ctx.fillStyle = ds.borderColor; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(ds.label, last.x + 7, last.y); ctx.restore();
+    });
+  }};
+
+  const ds = d.stocks.map(s => ({
+    label: s.ticker, data: s.scores,
+    borderColor: s.color, backgroundColor: s.color + '12',
+    borderWidth: s.bench ? 1.5 : 2.5, borderDash: s.bench ? [5,4] : [],
+    pointRadius: 5, pointHoverRadius: 7,
+    pointBackgroundColor: s.color, pointBorderColor: '#fff', pointBorderWidth: 2,
+    tension: .3, fill: false, spanGaps: true
+  }));
+
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('myChart').getContext('2d'), {
+    type: 'line', data: { labels: d.dates, datasets: ds }, plugins: [elPlugin],
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      layout: { padding: { right: 68, top: 12 } },
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#0D47A1', titleColor: '#BBDEFB', bodyColor: '#E3F2FD',
+        borderColor: '#1565C0', borderWidth: 1, padding: 10,
+        titleFont: { family: 'DM Mono', size: 12 },
+        bodyFont: { family: 'DM Mono', size: 11 },
+        callbacks: {
+          title: i => 'Ngày ' + i[0].label,
+          label: item => {
+            if (item.dataset.hidden || item.raw == null) return null;
+            const pv = item.dataIndex > 0 ? item.dataset.data[item.dataIndex-1] : null;
+            const dlt = pv != null ? item.raw - pv : null;
+            const pct = (dlt != null && pv !== 0) ? (dlt/pv*100).toFixed(1) : null;
+            const ds = dlt != null ? (dlt>=0?' ▲ +':' ▼ ')+Math.round(Math.abs(dlt)).toLocaleString()+(pct?` (${pct}%)`:'') : '';
+            return ` ${item.dataset.label}: ${Math.round(item.raw).toLocaleString()}${ds}`;
+          }
+        }
+      }},
+      scales: {
+        x: { grid:{color:'#DDEEFF',lineWidth:.5}, border:{color:'#90CAF9'}, ticks:{color:'#1565C0',font:{family:'DM Mono',size:11},padding:5,autoSkip:false,maxRotation:0} },
+        y: { grid:{color:'#DDEEFF',lineWidth:.5}, border:{color:'#90CAF9'}, ticks:{color:'#1565C0',font:{family:'DM Mono',size:11},callback:v=>Math.round(v).toLocaleString()}, title:{display:true,text:'Điểm THG',color:'#1565C0',font:{family:'DM Sans',size:11,weight:'600'}} }
+      }
+    }
+  });
+
+  const mx = srt[0] ? (srt[0].scores[li]||1) : 1;
+  document.getElementById('rl').innerHTML = srt.map((s, i) => {
+    const c = s.scores[li], p = s.scores[pi2];
+    const dlt = c != null && p != null ? c - p : null;
+    const pct = dlt != null && p !== 0 ? (dlt/p*100) : null;
+    const dt = dlt != null ? (dlt>=0?'+':'')+Math.round(dlt).toLocaleString()+(pct?` (${pct.toFixed(1)}%)`:'') : '—';
+    const dc = dlt == null ? 'fl' : dlt > 0 ? 'up' : dlt < 0 ? 'dn' : 'fl';
+    const bp = c != null ? (c/mx*100).toFixed(1) : '0';
+    const b = blast(s.scores, li);
+    const bh = b ? `<span class="rbg ${b}">${b==='up'?'Bứt phá +20%':'Rớt mạnh -20%'}</span>` : '';
+    return `<div class="rr${!s.bench&&i<3?' t3':''}">
+      <span class="rn">${s.bench?'—':i+1}</span>
+      <span class="rt" style="color:${s.color}">${s.ticker}</span>
+      <div class="rbw"><div class="rb" style="width:${bp}%;background:${s.color}"></div></div>
+      <span class="rs">${c!=null?Math.round(c).toLocaleString():'-'}</span>
+      <span class="rd ${dc}">${dt}</span>
+      ${bh}
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('fi').addEventListener('change', function(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const st = document.getElementById('ust');
+  st.textContent = 'Đang đọc...'; st.className = 'ust';
+  const r = new FileReader();
+  r.onload = function(ev) {
+    try {
+      const wb = XLSX.read(ev.target.result, { type:'array', raw:true });
+      const d = parseSheet(wb);
+      st.textContent = `✓ ${f.name} · ${d.stocks.length} mã · ${d.dates[0]} → ${d.dates[d.dates.length-1]}`;
+      st.className = 'ust ok';
+      render(d);
+    } catch(err) {
+      st.textContent = '✗ ' + err.message;
+      st.className = 'ust er';
+    }
+  };
+  r.readAsArrayBuffer(f);
+  e.target.value = '';
+});
+
+// Default data
+render({
+  dates: ['04/01','04/02','30/03','31/03'],
+  stocks: [
+    { ticker:'STB',     scores:[724.4, 724.4, 576.4, 908.4],   bench:false },
+    { ticker:'EIB',     scores:[1226.9,1226.9,1091.1,1432.9],  bench:false },
+    { ticker:'EVF',     scores:[1263.2,1263.2,1709.2,1468.2],  bench:false },
+    { ticker:'PC1',     scores:[1075.8,1075.8,1521.8,1179.8],  bench:false },
+    { ticker:'GEL',     scores:[733.2, 748.2, 847.2, 826.2],   bench:false },
+    { ticker:'VCG',     scores:[1429.7,1349.7,1328.7,1386.7],  bench:false },
+    { ticker:'VNINDEX', scores:[467.9, 510.0, 467.9, 467.9],   bench:true  },
+  ]
+});
+</script>
+</body>
+</html>
